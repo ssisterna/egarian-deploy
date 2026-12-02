@@ -1,0 +1,45 @@
+# /etc/logrotate.d/egarian-logs — F-20261016-464 (02/12/2026)
+# Rotación de los logs que crecían sin tope en Egarian-App. Lo corre el logrotate del sistema
+# (logrotate.timer, todos los días a las 00:00). Ningún servicio se reinicia: copytruncate copia
+# el archivo y lo vacía en el lugar; Mongo y PM2 lo tienen abierto en modo «append» (verificado
+# en /proc/<pid>/fdinfo el 02/12), así que siguen escribiendo al principio del archivo vacío.
+# Sin delaycompress: con copytruncate nadie escribe en la copia, así que se comprime en la misma corrida
+# (la primera copia del log de Mongo no queda 2 GB sin comprimir una semana).
+# Verificación: logrotate -d /etc/logrotate.d/egarian-logs  (simulación, no toca nada).
+
+# Log de Mongo: 1,95 GB sin rotar desde el 09/06/2025. Semanal, 12 copias comprimidas.
+/var/log/mongodb/mongod.log {
+    weekly
+    rotate 12
+    compress
+    copytruncate
+    missingok
+    notifempty
+    dateext
+    su mongodb mongodb
+}
+
+# Salidas de consola de PM2 y el log propio de PM2. Semanal o al pasar 50 MB, 8 copias.
+/usr/local/etc/pm2_logs/*.log /root/.pm2/pm2.log {
+    weekly
+    maxsize 50M
+    rotate 8
+    compress
+    copytruncate
+    missingok
+    notifempty
+    dateext
+    su root root
+}
+
+# Log del backup diario de Mongo (cron de root, 03:00). Mensual, 6 copias.
+/usr/local/etc/backups/mongo_backup.log {
+    monthly
+    rotate 6
+    compress
+    copytruncate
+    missingok
+    notifempty
+    dateext
+    su root root
+}
