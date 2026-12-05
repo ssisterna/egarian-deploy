@@ -286,14 +286,18 @@ fi
 # tiene nombre fijo, asi que se estaria ofreciendo el anterior.
 # ---------------------------------------------------------------------------
 POS_SRC="$DEPLOY_DIR/egarian-pos"
+# Lo que hizo el POS, para el RESUMEN DE DEPLOY del final (F-20261205-1).
+POS_RAN=""; POS_ANUNCIO=""; POS_COPIADOS=""; POS_ROTADOS=""
 POS_DEST="/usr/local/etc/egarian-erp/assets/egarian-pos"
 
 if [ -d "$POS_SRC" ] && [ -n "$(ls -A "$POS_SRC" 2>/dev/null)" ]; then
   echo ""
   echo "--- Release del POS ---"
+  POS_RAN=1
 
   if [ ! -d "$POS_DEST" ]; then
     echo "  No existe $POS_DEST — se omite (revisar la instalacion del ERP)."
+    POS_ANUNCIO="OMITIDO: no existe $POS_DEST"
   else
     POS_OK=1
     POS_VER=""   # la anuncia el manifiesto; se usa mas abajo para no rotarla nunca
@@ -303,6 +307,7 @@ if [ -d "$POS_SRC" ] && [ -n "$(ls -A "$POS_SRC" 2>/dev/null)" ]; then
       [ -f "$f" ] || continue
       if cp -f "$f" "$POS_DEST/"; then
         echo "  OK  $(basename "$f")"
+        POS_COPIADOS="$POS_COPIADOS $(basename "$f")"
       else
         echo "  ERROR al copiar $(basename "$f")"
         POS_OK=0
@@ -315,16 +320,20 @@ if [ -d "$POS_SRC" ] && [ -n "$(ls -A "$POS_SRC" 2>/dev/null)" ]; then
         if cp -f "$POS_SRC/latest.json" "$POS_DEST/"; then
           POS_VER=$(sed -n 's/.*"version"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$POS_SRC/latest.json" | head -1)
           echo "  OK  latest.json — publicada la version ${POS_VER:-(sin version)}"
+          POS_ANUNCIO="publicada la version ${POS_VER:-(sin version)}"
         else
           echo "  ERROR al copiar latest.json"
+          POS_ANUNCIO="ERROR al copiar latest.json"
           POS_OK=0
         fi
       else
         echo "  latest.json NO se publico: fallo la copia de algun paquete."
         echo "  (publicarlo igual anunciaria una version cuyo zip no esta)"
+        POS_ANUNCIO="NO se publico: fallo la copia de algun paquete"
       fi
     else
       echo "  Sin latest.json: se copiaron los paquetes pero no se anuncia ninguna version."
+      POS_ANUNCIO="sin latest.json: no se anuncia ninguna version"
     fi
 
     # 3) Rotacion en destino: se conservan las DOS ultimas versiones de cada paquete.
@@ -360,6 +369,7 @@ if [ -d "$POS_SRC" ] && [ -n "$(ls -A "$POS_SRC" 2>/dev/null)" ]; then
             fi
             if rm -f "$POS_DEST/${fam}-v${v}.zip"; then
               echo "  Rotacion: ${fam}-v${v}.zip eliminado (se conservan las ultimas $POS_KEEP)"
+              POS_ROTADOS="$POS_ROTADOS ${fam}-v${v}.zip"
             else
               echo "  AVISO: no se pudo eliminar ${fam}-v${v}.zip"
             fi
@@ -393,8 +403,18 @@ if [ -n "$SUMMARY_ROWS" ]; then
     [ -n "$name" ] || continue
     printf '%-14s %-12s %-9s %-30s %s\n' "$name" "v$version" "$files" "$deps" "$status"
   done
-else
+elif [ -z "$POS_RAN" ]; then
   echo "Actualizados: ninguno"
+fi
+
+# El POS no tiene fila en la tabla: no es un servicio, son archivos que bajan las terminales
+# (bloque «Release del POS» de arriba). Se repite aca para ver TODO lo actualizado junto.
+if [ -n "$POS_RAN" ]; then
+  echo ""
+  echo "POS (paquetes para las terminales):"
+  echo "  Manifiesto: ${POS_ANUNCIO:-(sin dato)}"
+  echo "  Copiados:  ${POS_COPIADOS:- ninguno}"
+  echo "  Rotacion:  ${POS_ROTADOS:- no se borro nada}"
 fi
 
 if [ -n "$SKIPPED_PROJECTS" ]; then
